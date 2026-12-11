@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1-Tippspiel</title>
+<meta name="claude:search" content="Ein Formel-1-Tippspiel für eine Saison: Mitspieler geben vor Saisonbeginn ihre Tipps zu Weltmeister, Team- und Fahrerwertung, Boxenstopps und weiteren Fragen ab. Nach dem Tippschluss wird das Formular gesperrt und alle Tipps werden nebeneinander sichtbar. Gestaltet wie ein F1-Timing-Screen mit Startampel und Countdown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Boxenfunk unter Freunden, schnell und knapp
+   IDEA: Timing-Screen und Startaufstellung am Rennsonntag
+   PICTURE: Startampel mit fünf roten Lichtern, darunter der Countdown zum Tippschluss
+   COLOUR and TYPE: Carbon-Schwarz, Startampel-Rot, Weiss; Titillium Web kursiv
+   LAYOUT: Ampel und Countdown oben, Tippformular als ruhige Spalte, Vergleichstabelle, Hall of Fame */
+:root{color-scheme:dark;--bg:#111118;--card:#1b1b25;--line:#2c2c3a;--ink:#f3f3f5;--mute:#a3a3b2;--red:#e10600;--ok:#2fd27a;--gold:#f2b632}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Titillium Web',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-style:italic;line-height:1.05;margin:0}
+h2{font-size:28px;margin-bottom:14px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1100px;margin:0 auto}
+.sec{border-top:3px solid var(--red)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-style:italic;font-weight:700}
+button.go{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input,select,textarea{min-height:44px;font-size:16px;background:#0c0c12;border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:clamp(32px,6vw,52px);font-weight:700;font-style:italic}
+.brand span{color:var(--red)}
+.gantry{display:flex;gap:clamp(8px,2vw,18px);justify-content:center;padding:22px 16px;background:#08080c;border-radius:12px;border:1px solid var(--line);margin:22px 0 18px;position:relative}
+.gantry::before{content:"";position:absolute;left:8%;right:8%;top:50%;height:10px;background:#1f1f29;z-index:0}
+.pod{position:relative;z-index:1;background:#16161e;border:1px solid #2a2a36;border-radius:10px;padding:10px;display:grid;gap:10px}
+.bulb{width:clamp(30px,7vw,56px);aspect-ratio:1;border-radius:50%;background:#2a0b0b;box-shadow:inset 0 -4px 8px #000}
+.bulb.on{background:radial-gradient(circle at 40% 35%,#ff6a5c,#e10600 55%,#7a0300);box-shadow:0 0 22px #e10600aa}
+.cd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+.cd div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 4px}
+.cd b{display:block;font-size:clamp(28px,6vw,46px);font-style:italic;line-height:1}
+.cd small{color:var(--mute);font-size:13px}
+.state{font-size:18px;font-style:italic;margin:12px 0 0;text-align:center;color:var(--mute)}
+.state b{color:var(--ink)}
+</style>
+<header class="band">
+  <div class="top">
+    <div class="brand">F1-<span>Tipp</span>spiel</div>
+    <label style="display:flex;align-items:center;gap:8px;width:auto">Saison <select id="year" style="width:auto"></select></label>
+  </div>
+  <div class="gantry" id="gantry" aria-hidden="true"></div>
+  <div class="cd" id="cd"><div><b>–</b><small>Tage</small></div><div><b>–</b><small>Std.</small></div><div><b>–</b><small>Min.</small></div><div><b>–</b><small>Sek.</small></div></div>
+  <p class="state" id="state">Verbindung zur Boxenmauer wird aufgebaut …</p>
+</header>
+
+<style>
+.form{display:grid;gap:18px;max-width:720px}
+.q{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:0 10px 10px 0;padding:14px 16px}
+.q h3{font-size:18px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+.q h3 em{color:var(--gold);font-size:14px;white-space:nowrap}
+.q .hint{color:var(--mute);font-size:14px;margin:0 0 8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.two label{font-size:14px;color:var(--mute)}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.rank li{display:grid;grid-template-columns:34px minmax(0,1fr) 44px 44px;align-items:center;gap:6px;background:#0c0c12;border:1px solid var(--line);border-radius:6px;padding:2px 2px 2px 8px}
+.rank li b{font-style:italic;color:var(--red)}
+.rank button{min-height:40px;padding:0;font-size:18px}
+.bar{position:sticky;bottom:0;background:var(--bg);padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line)}
+.msg{color:var(--mute);font-size:15px}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+fieldset:disabled{opacity:.55}
+</style>
+<section class="band sec" id="mine">
+  <h2>Mein Tipp</h2>
+  <p class="msg" id="mineInfo">Tipps lassen sich bis zum Tippschluss beliebig oft ändern. Danach ist das Formular gesperrt.</p>
+  <form id="form" class="form" autocomplete="off"></form>
+</section>
+
+<style>
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-style:italic;color:var(--mute);font-weight:400;white-space:nowrap}
+td.qn{color:var(--mute);font-size:14px;white-space:nowrap}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;background:#123a25;color:var(--ok)}
+.pill.no{background:#2a2a36;color:var(--mute)}
+</style>
+<section class="band sec">
+  <h2>Startaufstellung</h2>
+  <p class="msg" id="allInfo"></p>
+  <div class="scroll" id="all"></div>
+</section>
+
+<style>
+.hof{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.champ{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.champ .yr{color:var(--red);font-style:italic;font-weight:700}
+.champ .nm{font-size:36px;font-style:italic;font-weight:700;line-height:1.1}
+.champ ul{margin:8px 0 0;padding-left:18px;color:var(--mute)}
+.prize{border:2px solid var(--gold);background:#2a2110}
+.prize .yr{color:var(--gold)}
+</style>
+<section class="band sec">
+  <h2>Hall of Fame</h2>
+  <div class="hof">
+    <div class="champ">
+      <div class="yr">Saison 2026 · Triple-Champion</div>
+      <div class="nm">Stefan</div>
+      <ul><li>Tippspiel: P1 mit 28 Pkt. (Fabio 11, Jan 9)</li><li>Fantasy: P1</li><li>Predict: P1</li></ul>
+    </div>
+    <div class="champ prize">
+      <div class="yr">Siegerpreis 2026</div>
+      <ul style="color:var(--ink)"><li>Trikot von Kimi Antonelli</li><li>Hot-Wheels- oder Lego-Auto</li></ul>
+    </div>
+  </div>
+</section>
+
+<style>
+.rules{columns:2 280px;column-gap:28px;color:var(--mute);padding-left:18px}
+.rules li{break-inside:avoid;margin-bottom:6px}
+.rules b{color:var(--ink)}
+</style>
+<section class="band sec">
+  <h2>Regeln</h2>
+  <ul class="rules">
+    <li><b>Tippschluss:</b> vor dem ersten Rennen der Saison, danach keine Änderungen mehr.</li>
+    <li><b>Teams/Fahrer:</b> 1 Pkt. pro richtigem Platz zur Saisonmitte (Sommerpause), 2 Pkt. am Saisonende.</li>
+    <li><b>Fahrerwertung:</b> nur die gemeldeten Stammfahrer zählen, Ersatzfahrer nicht.</li>
+    <li><b>Zahlentipps:</b> Wer am nächsten dran ist, bekommt die Punkte.</li>
+    <li><b>Pole-Zeit 1. Rennen:</b> Richtig bei ±1 s.</li>
+    <li><b>Top-/Low-Speed:</b> Höchster bzw. tiefster maximal erreichter Topspeed der Saison.</li>
+    <li><b>Strafen:</b> Jede Strafe gegen ein Team zählt.</li>
+    <li><b>DNFs:</b> 1 Pkt. für den Fahrer, 1 Pkt. für die Anzahl.</li>
+  </ul>
+</section>
+
+<section class="band sec" id="admin" hidden>
+  <h2>Rennleitung</h2>
+  <p class="msg">Nur für dich als Besitzer der Seite: Saison anlegen oder anpassen. Die Listen gelten für alle Auswahlfelder.</p>
+  <div class="form" style="max-width:900px">
+    <div class="two">
+      <label>Saison (Jahr)<input id="aYear" type="number" min="2026" max="2100" step="1"></label>
+      <label>Tippschluss (Datum und Zeit)<input id="aDead" type="datetime-local"></label>
+    </div>
+    <div class="two">
+      <label>Teams (eins pro Zeile)<textarea id="aTeams" rows="11"></textarea></label>
+      <label>Fahrer (einer pro Zeile)<textarea id="aDrivers" rows="11"></textarea></label>
+      <label>Rennen (eins pro Zeile)<textarea id="aRaces" rows="11"></textarea></label>
+    </div>
+    <div class="bar" style="position:static"><button class="go" type="button" id="aSave">Saison speichern</button><span class="msg" id="aMsg"></span></div>
+  </div>
+</section>
+
+<script>
+{
+const QS=[
+ ['q1','Wer wird Weltmeister?',10,'driver'],
+ ['q2','Teamwertung (Mitte und Ende)',33,'teams'],
+ ['q3','Fahrerwertung (Mitte und Ende)',66,'drivers'],
+ ['q4','Schnellster Boxenstopp der Saison',5,'pit'],
+ ['q5','Wer baut das schnellste Auto? (Top-Speed)',5,'team'],
+ ['q6','Wer baut das langsamste Auto? (Top-Speed)',2,'team'],
+ ['q7','Wer fährt die Saison nicht fertig?',3,'text'],
+ ['q8','Wer fährt seine letzte Saison in der F1?',2,'text'],
+ ['q9','Bei welchem Rennen wird der Weltmeister entschieden?',4,'wm'],
+ ['q10','Pole-Zeit 1. Rennen: wie viel schneller (−) oder langsamer (+) als im Vorjahr? (Sek.)',2,'num'],
+ ['q11','Wer hat die meisten DNFs, und wie viele?',2,'dnf'],
+ ['q12','Wer holt die meisten Poles?',4,'driver'],
+ ['q13','Wie viele Teams erhalten Strafen wegen Regelverstössen?',1,'num'],
+ ['q14','Wie viele Safety Cars gibt es während der Saison?',1,'num'],
+ ['q15','Wie viele Punkte macht der Weltmeister genau?',1,'num']];
+const DEF={
+ teams:['Mercedes','Ferrari','Red Bull','McLaren','Racing Bulls','Alpine','Haas','Audi','Williams','Aston Martin','Cadillac'],
+ drivers:['Kimi Antonelli','George Russell','Max Verstappen','Isack Hadjar','Lando Norris','Oscar Piastri','Lewis Hamilton','Charles Leclerc','Liam Lawson','Arvid Lindblad','Pierre Gasly','Franco Colapinto','Oliver Bearman','Rafael Câmara','Nico Hülkenberg','Gabriel Bortoleto','Carlos Sainz','Alexander Albon','Fernando Alonso','Lance Stroll','Valtteri Bottas','Sergio Pérez'],
+ races:['Australien','China','Japan','Bahrain','Saudi-Arabien','Miami','Kanada','Monaco','Barcelona','Österreich','Grossbritannien','Belgien','Ungarn','Niederlande','Italien','Spanien (Madrid)','Aserbaidschan','Singapur','USA (Austin)','Mexiko','São Paulo','Las Vegas','Katar','Abu Dhabi']};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let db=null,user=null,me=null,isAdmin=false;
+let seasons={},tips={},year=null,draft=null,formKey='',lockedShown=null,loaded=false;
+
+$('gantry').innerHTML=[0,1,2,3,4].map(i=>'<div class="pod"><div class="bulb"></div><div class="bulb" data-i="'+i+'"></div></div>').join('');
+const bulbs=[...document.querySelectorAll('.bulb[data-i]')];
+function lights(n){bulbs.forEach((b,i)=>b.classList.toggle('on',i<n))}
+let seq=0;const seqT=setInterval(()=>{seq++;lights(seq);if(seq>=5)clearInterval(seqT)},350);
+
+const S=()=>seasons[year];
+const locked=()=>!S()||Date.now()>=Number(S().deadline);
+const fmt=ms=>new Date(ms).toLocaleString('de-CH',{weekday:'short',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+
+function tick(){
+  const cells=$('cd').querySelectorAll('b');
+  if(!S()){cells.forEach(c=>c.textContent='–');return}
+  const left=Math.max(0,Number(S().deadline)-Date.now());
+  const d=Math.floor(left/864e5),h=Math.floor(left/36e5)%24,m=Math.floor(left/6e4)%60,s=Math.floor(left/1e3)%60;
+  [d,h,m,s].forEach((v,i)=>cells[i].textContent=String(v).padStart(i?2:1,'0'));
+  const st=$('state');
+  if(left>0){st.innerHTML='Tippschluss: <b></b>';st.querySelector('b').textContent=fmt(Number(S().deadline));if(seq>=5)lights(5)}
+  else{st.innerHTML='<b>Lights out!</b> Die Tipps für '+esc(year)+' sind gesperrt.';lights(0)}
+  if(lockedShown!==locked()){lockedShown=locked();renderForm(true);renderAll()}
+}
+setInterval(tick,1000);
+
+function fit(saved,list){const keep=(saved||[]).filter(x=>list.includes(x));return keep.concat(list.filter(x=>!keep.includes(x)))}
+function opts(list,val,ph){return '<option value="">'+esc(ph||'– wählen –')+'</option>'+list.map(x=>'<option'+(x===val?' selected':'')+'>'+esc(x)+'</option>').join('')}
+function rankHtml(key,list){return '<ol class="rank" data-k="'+key+'">'+list.map((x,i)=>'<li><b>P'+(i+1)+'</b><span>'+esc(x)+'</span><button type="button" data-mv="-1" data-i="'+i+'" aria-label="'+esc(x)+' nach oben">▲</button><button type="button" data-mv="1" data-i="'+i+'" aria-label="'+esc(x)+' nach unten">▼</button></li>').join('')+'</ol>'}
+
+function renderForm(force){
+  const f=$('form');
+  if(!S()){f.innerHTML='<p class="msg">'+(loaded?'Für diese Saison ist noch nichts angelegt.':'Lade Saisons …')+'</p>';return}
+  const key=year+'|'+locked()+'|'+(S().teams||[]).join()+'|'+(S().drivers||[]).join();
+  if(!force&&key===formKey)return;formKey=key;
+  const mine=(tips[me]&&tips[me].y&&tips[me].y[year])||{};
+  draft=Object.assign({},mine);
+  const T=S().teams||[],D=S().drivers||[],R=S().races||[];
+  draft.q2=fit(draft.q2,T);draft.q3=fit(draft.q3,D);
+  const v=k=>esc(draft[k]??'');
+  const dl='<datalist id="dl-d">'+D.map(x=>'<option value="'+esc(x)+'">').join('')+'<option value="Alle bleiben"></datalist>';
+  let h='<fieldset'+(locked()?' disabled':'')+'><div class="form">';
+  h+='<div class="q"><h3>Dein Name</h3><input name="nick" maxlength="30" placeholder="So erscheinst du in der Startaufstellung" value="'+esc((tips[me]&&tips[me].nick)||'')+'"></div>';
+  for(const [k,t,p,ty] of QS){
+    h+='<div class="q"><h3><span>'+esc(k.slice(1))+'. '+esc(t)+'</span><em>'+p+' Pkt.</em></h3>';
+    if(ty==='driver')h+='<select name="'+k+'">'+opts(D,draft[k])+'</select>';
+    else if(ty==='team')h+='<select name="'+k+'">'+opts(T,draft[k])+'</select>';
+    else if(ty==='teams')h+='<p class="hint">Mit ▲ ▼ in deine Reihenfolge bringen.</p>'+rankHtml('q2',draft.q2);
+    else if(ty==='drivers')h+='<p class="hint">Mit ▲ ▼ in deine Reihenfolge bringen.</p>'+rankHtml('q3',draft.q3);
+    else if(ty==='text')h+='<input name="'+k+'" list="dl-d" maxlength="60" value="'+v(k)+'">';
+    else if(ty==='num')h+='<input name="'+k+'" type="number" step="any" inputmode="decimal" value="'+v(k)+'">';
+    else if(ty==='pit')h+='<div class="two"><label>Ort<select name="q4o">'+opts(R,draft.q4o)+'</select></label><label>Zeit (Sek.)<input name="q4z" type="number" step="0.01" min="1" max="5" value="'+v('q4z')+'"></label><label>Team<select name="q4t">'+opts(T,draft.q4t)+'</select></label></div>';
+    else if(ty==='wm')h+='<div class="two"><label>Fahrer-WM<select name="q9f">'+opts(R,draft.q9f)+'</select></label><label>Konstrukteurs-WM<select name="q9k">'+opts(R,draft.q9k)+'</select></label></div>';
+    else if(ty==='dnf')h+='<div class="two"><label>Fahrer<select name="q11f">'+opts(D,draft.q11f)+'</select></label><label>Anzahl DNFs<input name="q11n" type="number" step="1" min="0" value="'+v('q11n')+'"></label></div>';
+    h+='</div>';
+  }
+  h+='</div></fieldset>'+dl;
+  h+='<div class="bar">'+(locked()?'<span class="msg">Tippschluss vorbei, dein Tipp ist eingefroren.</span>':'<button class="go" type="submit">Tipp speichern</button><span class="msg" id="fMsg">'+(mine.saved?'Zuletzt gespeichert: '+esc(fmt(mine.saved)):'Noch nicht gespeichert.')+'</span>')+'</div>';
+  f.innerHTML=h;
+}
+
+$('form').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-mv]');if(!b||locked())return;
+  const ol=b.closest('ol'),k=ol.dataset.k,i=+b.dataset.i,j=i+ +b.dataset.mv,a=draft[k];
+  if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];
+  ol.outerHTML=rankHtml(k,a);
+  const nb=document.querySelector('ol[data-k="'+k+'"] button[data-i="'+j+'"][data-mv="'+b.dataset.mv+'"]');if(nb)nb.focus();
+});
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();const m=$('fMsg');
+  if(locked()){m.textContent='Tippschluss vorbei.';return}
+  if(!db||!me){m.textContent='Speichern geht nur angemeldet auf claude.ai.';return}
+  const fd=new FormData($('form'));const tip={};
+  for(const [k,val] of fd.entries())if(k!=='nick')tip[k]=String(val).trim();
+  tip.q2=draft.q2.slice();tip.q3=draft.q3.slice();tip.saved=Date.now();
+  const nick=String(fd.get('nick')||'').trim();
+  if(!nick){m.textContent='Bitte gib zuerst deinen Namen ein.';return}
+  m.textContent='Speichere …';
+  try{
+    const snap=await db.doc('tips/'+me).get();
+    const cur=snap.exists?snap.data():{};
+    await db.doc('tips/'+me).set({uid:me,nick,y:Object.assign({},cur.y||{},{[year]:tip})});
+    m.textContent='Gespeichert: '+fmt(tip.saved);
+  }catch(err){m.textContent='Speichern fehlgeschlagen. Hast du Schreibrechte auf dieser Seite?'}
+});
+
+function cell(t,k){
+  if(!t)return '–';
+  if(k==='q4')return [t.q4o,t.q4z&&t.q4z+' s',t.q4t].filter(Boolean).map(esc).join(' · ')||'–';
+  if(k==='q9')return 'F: '+esc(t.q9f||'–')+'<br>K: '+esc(t.q9k||'–');
+  if(k==='q11')return esc(t.q11f||'–')+(t.q11n!==undefined&&t.q11n!==''?' · '+esc(t.q11n):'');
+  return esc(t[k]??'')||'–';
+}
+async function names(ids){
+  const out={};let ps={};
+  try{if(user&&user.profiles)ps=await user.profiles(ids)}catch(e){}
+  ids.forEach(id=>out[id]=(tips[id]&&tips[id].nick)||(ps[id]&&ps[id].name)||'Mitspieler');
+  return out;
+}
+async function renderAll(){
+  const box=$('all'),info=$('allInfo');
+  if(!S()){box.innerHTML='';info.textContent='';return}
+  const ids=Object.keys(tips).filter(id=>tips[id].y&&tips[id].y[year]);
+  const nm=await names(ids);
+  ids.sort((a,b)=>nm[a].localeCompare(nm[b]));
+  if(!ids.length){info.textContent='Noch niemand hat für '+year+' getippt.';box.innerHTML='';return}
+  if(!locked()){
+    info.textContent='Die Tipps der anderen werden nach dem Tippschluss aufgedeckt. Bis dahin siehst du nur, wer schon getippt hat.';
+    box.innerHTML='<table><tr><th>Name</th><th>Status</th></tr>'+ids.map(id=>'<tr><td>'+esc(nm[id])+'</td><td><span class="pill">Tipp abgegeben</span> <span class="msg">'+esc(fmt(tips[id].y[year].saved))+'</span></td></tr>').join('')+'</table>';
+    return;
+  }
+  info.textContent='Alle Tipps für '+year+' nebeneinander.';
+  const T=ids.map(id=>tips[id].y[year]);
+  let h='<table><tr><th>Frage</th>'+ids.map(id=>'<th>'+esc(nm[id])+'</th>').join('')+'</tr>';
+  for(const [k,t] of QS){
+    if(k==='q2'||k==='q3'){
+      const n=k==='q2'?(S().teams||[]).length:(S().drivers||[]).length;
+      h+='<tr><td colspan="'+(ids.length+1)+'" style="color:var(--red);font-style:italic">'+(k==='q2'?'Teamwertung':'Fahrerwertung')+'</td></tr>';
+      for(let i=0;i<n;i++)h+='<tr><td class="qn">P'+(i+1)+'</td>'+T.map(x=>'<td>'+esc((x[k]||[])[i]||'–')+'</td>').join('')+'</tr>';
+      continue;
+    }
+    h+='<tr><td class="qn">'+esc(k.slice(1))+'. '+esc(t.length>28?t.slice(0,26)+'…':t)+'</td>'+T.map(x=>'<td>'+cell(x,k)+'</td>').join('')+'</tr>';
+  }
+  box.innerHTML=h+'</table>';
+}
+
+function renderYears(){
+  const ys=Object.keys(seasons).sort().reverse();const sel=$('year');
+  if(!year||!seasons[year])year=ys[0]||null;
+  sel.innerHTML=ys.length?ys.map(y=>'<option'+(y===year?' selected':'')+'>'+esc(y)+'</option>').join(''):'<option>–</option>';
+}
+$('year').addEventListener('change',e=>{year=e.target.value;lockedShown=null;fillAdmin();renderForm(true);renderAll();tick()});
+
+function fillAdmin(){
+  if(!isAdmin)return;const s=S();
+  const ny=s?Number(year):new Date().getFullYear()+1;
+  $('aYear').value=ny;
+  const dl=s?new Date(Number(s.deadline)):new Date(ny,2,1,12,0);
+  const p=n=>String(n).padStart(2,'0');
+  $('aDead').value=dl.getFullYear()+'-'+p(dl.getMonth()+1)+'-'+p(dl.getDate())+'T'+p(dl.getHours())+':'+p(dl.getMinutes());
+  $('aTeams').value=((s&&s.teams)||DEF.teams).join('\n');
+  $('aDrivers').value=((s&&s.drivers)||DEF.drivers).join('\n');
+  $('aRaces').value=((s&&s.races)||DEF.races).join('\n');
+}
+$('aSave').addEventListener('click',async()=>{
+  const m=$('aMsg');const y=String(parseInt($('aYear').value,10));
+  const dl=new Date($('aDead').value).getTime();
+  const L=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+  if(!/^\d{4}$/.test(y)||!isFinite(dl)){m.textContent='Bitte Jahr und Tippschluss angeben.';return}
+  m.textContent='Speichere …';
+  try{await db.doc('seasons/'+y).set({year:y,deadline:dl,teams:L('aTeams'),drivers:L('aDrivers'),races:L('aRaces')});year=y;m.textContent='Saison '+y+' gespeichert.'}
+  catch(e){m.textContent='Speichern fehlgeschlagen.'}
+});
+
+const failT=setTimeout(()=>{if(!loaded){$('state').textContent='Keine Verbindung. Öffne die Seite angemeldet auf claude.ai, um mitzutippen.';renderForm(true)}},10000);
+(async()=>{
+  try{db=await claude.use('db');user=await claude.use('user')}catch(e){}
+  if(!db){$('state').textContent='Tipps speichern geht nur angemeldet auf claude.ai.';return}
+  try{me=await user.id();isAdmin=!!(await user.canEdit())}catch(e){}
+  if(isAdmin){$('admin').hidden=false;fillAdmin()}
+  db.collection('seasons').onSnapshot(snap=>{
+    clearTimeout(failT);loaded=true;seasons={};
+    snap.docs.forEach(d=>{seasons[d.id||d.data().year]=d.data()});
+    renderYears();renderForm();renderAll();tick();
+    if(isAdmin&&!$('aTeams').value)fillAdmin();
+    if(!Object.keys(seasons).length)$('state').textContent=isAdmin?'Noch keine Saison angelegt. Leg unten in der Rennleitung die erste an.':'Noch keine Saison angelegt.';
+  },()=>{$('state').textContent='Saisons konnten nicht geladen werden.'});
+  db.collection('tips').onSnapshot(snap=>{
+    const first=!tips[me];tips={};
+    snap.docs.forEach(d=>{const x=d.data();tips[d.id||x.uid]=x});
+    if(first&&tips[me])renderForm(true);
+    renderAll();
+  },()=>{});
+})();
+}
+</script>
+</body>
+</html>
